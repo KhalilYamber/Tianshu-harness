@@ -56,14 +56,14 @@ flowchart LR
 
 前置要求：
 
-- 天枢桌面端 **4.0.4+**（TPI 插件接口；3.x 的 `package.json.tianshu` 清单已被宿主拒绝）
+- 天枢 3.x 使用单独生成的兼容目录，支持 TPI 1.0 的宿主使用源码目录。
 - Node.js **>= 24.22.1**（4.0.4 运行时的安全版本门槛；天枢自带 `node-runtime/win-x64/tianshu-runtime.exe` 满足）
 - 至少一条通道的接入资格：QQ 开放平台机器人（AppID 与 AppSecret），或微信的 ClawBot 入口（微信 → 我 → 设置 → 插件）
 
 步骤：
 
-1. 从 [Releases](https://github.com/KhalilYamber/tianshu-imbridge/releases) 下载最新版（或克隆本仓库），放入插件目录：`<RIVET_HOME>\plugins\tianshu-imbridge\`
-2. 在插件目录安装依赖：`npm install --omit=dev`
+1. 在本仓库的 `plugins/tianshu-imbridge` 目录操作。天枢 3.x 用户先运行 `node prepare-legacy.mjs`，将生成的 `dist-v3` 目录放到 `<RIVET_HOME>/plugins/tianshu-imbridge`。TPI 1.0 用户直接使用插件源码目录。兼容目录只生成一次，重复构建时请指定一个新的空路径，例如 `node prepare-legacy.mjs dist-v3-next`。
+2. 在插件目录安装依赖：`npm ci --omit=dev --ignore-scripts`
 3. 配置凭据（见下节，QQ 与微信各一份，配一条用一条）
 4. 重启天枢桌面端
 
@@ -188,7 +188,7 @@ flowchart LR
 
 - **`ownerUserOpenid`（QQ）/ `ownerUserId`（微信）是必填项，它决定谁能指挥你的天枢。** 插件与天枢同进程运行，手里握着一个完整的 agent（文件与命令工具）；未配置时插件的行为是**一律不响应**。配置之后，只有这个主人的消息会被受理：QQ 侧私聊与群聊一视同仁（`@ 机器人` 只管噪音、管不了身份，所以 bot 即便被拉进群，群友也无法指挥它）；微信侧按官方协议只支持私聊，群消息一律拒收。
 - **同一个 bot 不要在多处同时连接**（例如与 DSH 侧的连接并存）：QQ 网关允许重复连接，但事件分发行为没有官方定义，同一条消息可能被两端同时处理。两边都要用的场景：申请第二个 bot。微信侧同理：iLink 的长轮询游标是单条链，两个进程同时消费会互相抢消息（协议里没有互踢机制，但也没有并发保证）。
-- **`im_send` 的 `targetId` 目前不设白名单**：低频自用无碍；公开场景下建议自行收紧。
+- `im_send` 只向所选通道配置的主人发送消息。显式传入的 `targetId` 必须与该主人一致。
 - 凭据只放 `<RIVET_HOME>\imbridge\`（QQ 的 `config.json`、微信的 `weixin.json`），不要提交到任何仓库。
 
 ## 已知限制
@@ -201,7 +201,7 @@ flowchart LR
 
 ## 开发
 
-- 运行测试：`node --test`（当前 447 例；其中微信通道 119 例）。Windows 与 Linux（WSL）双平台全量通过；测试内的路径按「执行 node 的平台」自适应，不要硬编码某一平台的路径形态
+- 在源码目录运行 `node --test test/*.test.mjs`。
 - 插件契约：**TPI 1.0** —— `tianshu.plugin.json`（清单，宿主据此发现插件）+ `index.js`（`defineTianshuPlugin({ id, activate })` 入口）+ `tpi.js`（SDK 垫片，宿主外调用即抛错）。工具实现在 `impl.js`，常驻态（配置 / 连接 / 桥）在 `runtime.js`；`activate()` 幂等，重复调用不会重复建连
 - 模块地图：`index.js`（TPI 入口，保持轻量）· `impl.js`（工具实现）· `runtime.js`（常驻态）· `lib/bridge.mjs`（消息桥）· `lib/serve-client.mjs`（原生会话通道）· `lib/command*.mjs`（命令层）· `lib/qq/`（QQ 连接与配置）· `lib/weixin/`（微信连接与配置）· `lib/data-dir.mjs`（两通道共用的数据目录）· `test/`（单元测试）· `tools/`（e2e、探针、扫码绑定与部署同步工具）
 - 微信扫码绑定：`"<node>" tools/weixin-bind.mjs`（需 `RIVET_HOME` 指向天枢数据目录）
@@ -211,7 +211,7 @@ flowchart LR
 
 ## 致谢与许可
 
-- [@xmanrui/dsh-im](https://github.com/xmanrui/dsh-im)：QQ 渠道设计参考（`lib/vendor/` 为其移植参考材料）
+- [@xmanrui/dsh-im](https://github.com/xmanrui/dsh-im)：QQ 渠道设计参考。
 - @tencent-connect/qqbot-nodejs：腾讯 QQ 开放平台官方 Node.js SDK
 
 本项目以 [MIT 许可](LICENSE) 发布；第三方组件声明见 THIRD_PARTY_NOTICES.md。

@@ -181,12 +181,12 @@ export const tools = [
   {
     definition: {
       name: 'im_send',
-      description: 'Send a proactive message to the owner (notification) over QQ or WeChat. Defaults to the configured owner / last inbound sender of the chosen channel.',
+      description: 'Send a proactive message to the owner (notification) over QQ or WeChat. Only the configured owner of the chosen channel is allowed.',
       input_schema: {
         type: 'object',
         properties: {
           text: { type: 'string', description: 'Message text to send' },
-          targetId: { type: 'string', description: 'Optional openid/user_id; defaults to owner/last sender' },
+          targetId: { type: 'string', description: 'Optional confirmation of the configured owner ID' },
           channel: { type: 'string', description: "Which channel to use: 'qq' or 'weixin' (defaults to the first ready one)" },
         },
         required: ['text'],
@@ -204,11 +204,9 @@ export const tools = [
       const connector = connections.get(channel)
       if (!connector) return { content: `通道未就绪：${channel}（先确认配置并重启天枢）`, isError: true }
       const owned = channel === 'qq' ? qqConfig?.ownerUserOpenid : weixinConfig?.ownerUserId
-      const targetId = (typeof params?.targetId === 'string' ? params.targetId.trim() : '')
-        || owned
-        || state.lastInboundSender
-      if (!targetId) {
-        return { content: `无发送目标：请配置 ${channel === 'qq' ? 'ownerUserOpenid' : 'ownerUserId'}，或先收到一条消息`, isError: true }
+      const targetId = typeof owned === 'string' ? owned.trim() : ''
+      if (!targetId || (params.targetId != null && String(params.targetId).trim() !== targetId)) {
+        return { content: '只能发送给当前通道配置的主人，请核对目标与通道。', isError: true }
       }
       try {
         // 无 msgId → 主动消息（受平台额度限制，适合低频通知）
@@ -218,8 +216,8 @@ export const tools = [
         return { content: `发送失败（${channel}）：${error?.message ?? error}`, isError: true }
       }
     },
-    requiresApproval: () => false,
-    isConcurrencySafe: () => true,
+    requiresApproval: () => true,
+    isConcurrencySafe: () => false,
     isEnabled: () => true,
   },
   {
@@ -270,7 +268,7 @@ export const tools = [
                 : (after.qrPath
                   ? `打开桌面上的二维码图片（${after.qrPath}），用手机微信「扫一扫」`
                   : '等几秒后让我再查一次，二维码就绪了会给出图片位置'),
-              '微信里若有提示（例如要验证码），把内容告诉我',
+              '如需验证，请仅在微信官方页面完成，不要向聊天发送验证码',
               '扫完后对我说一声，我查绑定结果',
             ],
           }, null, 2),
@@ -280,8 +278,8 @@ export const tools = [
         return { content: `启动微信绑定失败：${error?.message ?? error}`, isError: true }
       }
     },
-    requiresApproval: () => false,
-    isConcurrencySafe: () => true,
+    requiresApproval: () => true,
+    isConcurrencySafe: () => false,
     isEnabled: () => true,
   },
   {

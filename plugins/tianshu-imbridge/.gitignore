@@ -1,4 +1,5 @@
 node_modules/
+dist-v3*/
 *.log
 *.tmp
 tools/.e2e-workspace/

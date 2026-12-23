@@ -18,7 +18,7 @@
       },
       {
         "name": "im_send",
-        "description": "Send a proactive message to the owner (notification) over QQ or WeChat. Defaults to the configured owner / last inbound sender of the chosen channel."
+        "description": "Send a proactive message to the owner (notification) over QQ or WeChat. Only the configured owner of the chosen channel is allowed."
       },
       {
         "name": "weixin_bind_start",

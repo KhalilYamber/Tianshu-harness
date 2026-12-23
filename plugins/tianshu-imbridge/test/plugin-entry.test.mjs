@@ -83,6 +83,21 @@ async function loadTpiEntry(tag) {
   }
 }
 
+test('im_send refuses an unconfigured recipient before dispatch', async () => {
+  const { tools } = await import('../impl.js')
+  const { connections } = await import('../runtime.js')
+  let sent = 0
+  connections.set('weixin', { sendText: async () => { sent++ } })
+  try {
+    const result = await tools.find(t => t.definition.name === 'im_send')
+      .execute({ text: 'test', channel: 'weixin', targetId: 'sample' })
+    assert.equal(result.isError, true)
+    assert.equal(sent, 0)
+  } finally {
+    connections.delete('weixin')
+  }
+})
+
 test('TPI 入口: 默认导出插件描述，id 与入口文件一致', async () => {
   const spec = await loadTpiEntry('id')
   assert.equal(spec.id, 'tianshu-imbridge')
@@ -93,6 +108,11 @@ test('TPI 入口: activate 交出 4 个新契约工具，不残留旧 definition
   const spec = await loadTpiEntry('shape')
   const { tools: tpiTools } = spec.activate()
   assert.equal(tpiTools.length, 4)
+  for (const tool of tpiTools) {
+    const mutating = ['im_send', 'weixin_bind_start'].includes(tool.name)
+    assert.equal(tool.requiresApproval, mutating)
+    if (mutating) assert.equal(tool.concurrencySafe, false)
+  }
   assert.deepEqual(tpiTools.map((t) => t.name).sort(),
     ['im_send', 'im_status', 'weixin_bind_start', 'weixin_bind_status'])
   for (const t of tpiTools) {
